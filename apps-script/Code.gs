@@ -58,7 +58,8 @@ var PENGATURAN_AWAL = [
   ['Kirim Nominasi ke Bina Prestasi', 'Tidak'],
   ['Status Nominasi di Bina Prestasi', 'Diusulkan Ekskul'],
   ['Batas EWS Kehadiran (%)', '75'],
-  ['Pilihan Nilai', 'A,B']
+  ['Pilihan Nilai', 'A,B'],
+  ['Mulai Absen', '2027-01-01']
 ];
 
 /** 23 ekskul aktif. Kata kunci = pencocokan otomatis dengan Nama/Catatan lomba di Bina Prestasi. */
@@ -434,6 +435,19 @@ function rentangSemester_(ta, sem) {
   return String(sem) === '2' ? { dari: b + '-01-01', sampai: b + '-06-30' } : { dari: a + '-07-01', sampai: a + '-12-31' };
 }
 
+/** Tanggal mulai absen (YYYY-MM-DD) dari Pengaturan; kosong = tidak dibatasi. */
+function mulaiAbsen_(set) {
+  return tanggalIso_((set || pengaturan_())['Mulai Absen']) || '';
+}
+
+/** Rentang semester aktif yang dipotong oleh Mulai Absen (dipakai rekap & monitoring). */
+function rentangAktif_(set) {
+  var r = rentangSemester_(set['Tahun Ajaran'], set['Semester']);
+  var m = mulaiAbsen_(set);
+  if (m && m > r.dari) r = { dari: m, sampai: r.sampai < m ? m : r.sampai, mulaiAbsen: m };
+  return r;
+}
+
 function catatLog_(user, aksi, detail) {
   try { tabel_('Log').sh.appendRow([sekarang_(), user ? user.email : '', aksi, String(detail || '').slice(0, 500)]); } catch (e) { }
 }
@@ -586,7 +600,7 @@ function aksiBootstrap_(user) {
   });
   return {
     user: user, config: configPublik_(), pengaturan: set,
-    semester: rentangSemester_(set['Tahun Ajaran'], set['Semester']),
+    semester: rentangAktif_(set), mulaiAbsen: mulaiAbsen_(set),
     ekskul: milik, jumlahEkskulSekolah: semua.length, lombaAktif: hitung, hariIni: hariIni_()
   };
 }
@@ -884,6 +898,12 @@ function aksiSesiSimpan_(user, d) {
   var tgl = tanggalIso_(d.tanggal);
   if (!tgl) throw new Error('Tanggal sesi wajib diisi.');
   if (!d.id) throw new Error('ID sesi kosong.');
+  var mulai = mulaiAbsen_();
+  if (mulai && tgl < mulai) {
+    var bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var p = mulai.split('-');
+    throw new Error('Absen baru dimulai ' + (+p[2]) + ' ' + bln[+p[1] - 1] + ' ' + p[0] + '. Pilih tanggal mulai hari itu.');
+  }
   var fotoBaru = (d.fotoBaru || []).slice(0, 2);
   var urlFoto = (d.fotoLama || []).slice(0, 2);
   if (fotoBaru.length) {
@@ -1200,7 +1220,7 @@ function persenHadir_(anggotaId, sesiList) {
 function aksiMonitoring_(user) {
   wajibAdmin_(user);
   var set = pengaturan_();
-  var rentang = rentangSemester_(set['Tahun Ajaran'], set['Semester']);
+  var rentang = rentangAktif_(set);
   var ekskul = ekskulList_();
   var anggota = tabel_('Anggota').rows.filter(function (r) { return r['Status'] !== 'Keluar'; });
   var sesi = tabel_('Sesi').rows.map(sesiObj_).filter(function (s) {

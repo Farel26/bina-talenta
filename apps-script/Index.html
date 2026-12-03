@@ -528,6 +528,7 @@ function rentangAktif(){
 }
 function sesiDalam(r){ return ((S.det&&S.det.sesi)||[]).filter(function(s){ return s.status!=='Diliburkan' && s.tanggal>=r.dari && s.tanggal<=r.sampai; }); }
 function anggotaKelas(kelas){ return ((S.det&&S.det.anggota)||[]).filter(function(a){ return !kelas || a.kelas.indexOf(kelas+' ')===0; }); }
+function mulaiAbsen(){ return (S.boot&&S.boot.mulaiAbsen)||''; }
 function batasEws(){ return +(S.boot.pengaturan['Batas EWS Kehadiran (%)'])||75; }
 function hitungRekap(anggota, sesi){
   var batas=batasEws();
@@ -631,8 +632,10 @@ function viewAbsen(){
   var h=heroHtml('Input Absen '+e.nama, 'Isi presensi cepat dari lapangan. Draf tersimpan otomatis di HP walau sinyal hilang.');
   h+='<div class="grid g84" style="margin-top:20px"><div class="card" style="min-width:0">';
   h+='<div class="head"><div><h2>'+(d.edit?'Ubah sesi':'Sesi baru')+'</h2><p class="sub">'+esc(tglPanjang(d.tanggal))+'</p></div><div class="row"><button class="btn sm" data-act="waBuka" data-arg="berangkat">'+ic('wa')+'WA sebelum latihan</button><button class="btn sm" data-act="waBuka" data-arg="pulang">'+ic('wa')+'WA selesai</button>'+(d.edit?'<button class="btn sm" data-act="draftReset">Sesi baru</button>':'')+'</div></div>';
+  var mA=mulaiAbsen();
+  if(mA && hariIni()<mA) h+='<div class="infobox" style="margin-bottom:14px"><b>Absen dimulai '+esc(tglPanjang(mA))+'.</b> Sebelum tanggal itu sesi belum bisa disimpan. Daftar anggota sudah bisa dicek dari sekarang.</div>';
   h+='<div class="fgrid">'+
-    '<div class="field"><label for="dTgl">Tanggal</label><input id="dTgl" type="date" value="'+esc(d.tanggal)+'" data-input="dset" data-arg="tanggal"></div>'+
+    '<div class="field"><label for="dTgl">Tanggal</label><input id="dTgl" type="date" value="'+esc(d.tanggal)+'"'+(mA?' min="'+esc(mA)+'"':'')+' data-input="dset" data-arg="tanggal"></div>'+
     '<div class="field"><label>Jam</label><div class="row" style="flex-wrap:nowrap"><input id="dMulai" type="time" value="'+esc(d.mulai)+'" data-input="dset" data-arg="mulai" aria-label="Jam mulai"><span>–</span><input id="dSelesai" type="time" value="'+esc(d.selesai)+'" data-input="dset" data-arg="selesai" aria-label="Jam selesai"></div></div>'+
     '<div class="field"><label for="dJenis">Jenis pertemuan</label><select class="in" id="dJenis" data-change="dset" data-arg="jenis">'+['Latihan Rutin','Latihan Tambahan','Try Out','Lomba'].map(function(x){ return '<option'+(d.jenis===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>'+
     '<div class="field"><label>Status sesi</label><div class="seg">'+['Normal','Pindah Lokasi','Diliburkan'].map(function(x){ return '<button type="button" class="'+(d.status===x?'on':'')+'" data-act="dpilih" data-arg="status|'+x+'">'+x+'</button>'; }).join('')+'</div></div>'+
@@ -712,6 +715,7 @@ function kirimSesi(payload, paksa){
 function simpanSesi(){
   var d=ambilDraft();
   if(!d.tanggal) return toast('Isi tanggal sesi.','err');
+  if(mulaiAbsen() && d.tanggal<mulaiAbsen()) return toast('Absen baru dimulai '+tglPanjang(mulaiAbsen())+'. Pilih tanggal mulai hari itu.','err');
   var belum=d.status==='Diliburkan'?0:S.det.anggota.filter(function(a){ return !(d.absen[a.id]&&d.absen[a.id].s); }).length;
   (belum? tanya(belum+' siswa belum diberi status. Tetap simpan?', {ya:'Tetap simpan'}) : Promise.resolve(true)).then(function(ok){ if(ok) kirimDraft(d); });
 }
@@ -1179,6 +1183,7 @@ function viewMonitoring(){
       '<div class="field"><label for="sSem">Semester</label><select class="in" id="sSem"><option'+(st['Semester']=='1'?' selected':'')+'>1</option><option'+(st['Semester']=='2'?' selected':'')+'>2</option></select></div>'+
       '<div class="field"><label for="sNilai">Pilihan nilai rapor</label><select class="in" id="sNilai"><option value="A,B"'+(st['Pilihan Nilai']!=='A,B,C'?' selected':'')+'>A / B (format sekolah)</option><option value="A,B,C"'+(st['Pilihan Nilai']==='A,B,C'?' selected':'')+'>A / B / C</option></select></div>'+
       '<div class="field"><label for="sEws">Batas EWS kehadiran (%)</label><input id="sEws" type="number" min="0" max="100" value="'+esc(st['Batas EWS Kehadiran (%)'])+'"></div>'+
+      '<div class="field"><label for="sMulai">Absen mulai tanggal</label><input id="sMulai" type="date" value="'+esc(String(st['Mulai Absen']||'').slice(0,10))+'"></div>'+
       '<div class="field"><label for="sKirim">Kirim nominasi disetujui ke Bina Prestasi</label><select class="in" id="sKirim"><option'+(st['Kirim Nominasi ke Bina Prestasi']==='Ya'?' selected':'')+'>Ya</option><option'+(st['Kirim Nominasi ke Bina Prestasi']!=='Ya'?' selected':'')+'>Tidak</option></select><span class="hint">Jika Ya: siswa ditulis ke sheet Lomba_Peserta Bina Prestasi.</span></div>'+
       '</div><div class="foot"><button class="btn primary" data-act="simpanSetelan">Simpan</button></div></div>'+
       '<div class="card"><h2>Integrasi Bina Prestasi</h2><p class="sub">Lomba dibaca langsung dari sheet <b>Lomba</b> Bina Prestasi, jeda maks. 60 detik.</p><div id="diag" style="margin-top:12px"><button class="btn" data-act="diagnostik">'+ic('sync')+'Cek koneksi & pencocokan</button></div></div></div>'+
@@ -1303,7 +1308,7 @@ var ACT = {
         modal('<h2>Akun tersimpan</h2><p>PIN untuk <b>'+esc(d.email)+'</b>:</p><div style="font-size:34px;font-weight:800;letter-spacing:6px;color:var(--navy);margin:10px 0">'+esc(r.pin)+'</div><p class="small muted">PIN hanya tampil sekali. Kirim lewat jalur pribadi.</p><div class="foot"><button class="btn" data-act="tutupModal">Tutup</button><button class="btn primary" data-act="salinTeks" data-arg="'+esc(pesan)+'">'+ic('wa')+'Salin pesan akun</button></div>'); }
       else { tutupModal(); toast('Akun tersimpan ✓','ok'); } }, function(e){ toast(e.message,'err'); }); },
   salinTeks:function(a){ salin(a); },
-  simpanSetelan:function(){ call('pengaturanSimpan',{nilai:{'Tahun Ajaran':$('#sTA').value.trim(), 'Semester':$('#sSem').value, 'Batas EWS Kehadiran (%)':$('#sEws').value, 'Pilihan Nilai':$('#sNilai').value, 'Kirim Nominasi ke Bina Prestasi':$('#sKirim').value}}).then(function(){ toast('Pengaturan tersimpan ✓','ok'); return muatBoot(); }, function(e){ toast(e.message,'err'); }); },
+  simpanSetelan:function(){ call('pengaturanSimpan',{nilai:{'Tahun Ajaran':$('#sTA').value.trim(), 'Semester':$('#sSem').value, 'Batas EWS Kehadiran (%)':$('#sEws').value, 'Mulai Absen':$('#sMulai').value, 'Pilihan Nilai':$('#sNilai').value, 'Kirim Nominasi ke Bina Prestasi':$('#sKirim').value}}).then(function(){ toast('Pengaturan tersimpan ✓','ok'); return muatBoot(); }, function(e){ toast(e.message,'err'); }); },
   imporNilai:function(){
     var btn=document.querySelector('[data-act=imporNilai]'); btn.disabled=true; btn.textContent='Mengimpor 23 sheet…';
     call('imporNilaiSheet',{sumber:$('#iSumber').value.trim(), timpaNilai:$('#iTimpa').checked}).then(function(r){
