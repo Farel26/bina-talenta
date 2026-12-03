@@ -267,7 +267,9 @@ function setup() {
   if (tEks.rows.length === 0) {
     var now = sekarang_();
     var baris = EKSKUL_AWAL.map(function (e) {
-      return [e[0], e[1], e[2], e[3], e[4], e[5], e[6], '', '', '', '', '', e[7], '', 'Ya', now];
+      var r = [e[0], e[1], e[2], e[3], e[4], e[5], e[6], '', '', '', '', '', e[7], '', 'Ya', now];
+      while (r.length < SKEMA.Ekskul.length) r.push('');
+      return r;
     });
     tEks.sh.getRange(2, 1, baris.length, SKEMA.Ekskul.length).setValues(baris);
     tEks = tabel_('Ekskul', ss);
