@@ -1,0 +1,5 @@
+demo/
+test/
+*.xlsx
+*.csv
+.DS_Store
