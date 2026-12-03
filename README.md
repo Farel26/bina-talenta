@@ -8,6 +8,8 @@ Aplikasi web untuk Pembina, Pelatih, dan Kesiswaan SMP Labschool Ciracas:
 - nilai serta deskripsi rapor ekskul,
 - radar lomba dan pengajuan delegasi.
 
+**Buka aplikasi:** https://farel26.github.io/bina-talenta/
+
 Data lomba diambil langsung dari **Bina Prestasi** (prestasi.smplabscira.sch.id), jadi guru cukup sekali mengisi lomba di sana.
 
 ## Isi repo
