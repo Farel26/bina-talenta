@@ -444,7 +444,12 @@ function mulaiAbsen_(set) {
 function rentangAktif_(set) {
   var r = rentangSemester_(set['Tahun Ajaran'], set['Semester']);
   var m = mulaiAbsen_(set);
-  if (m && m > r.dari) r = { dari: m, sampai: r.sampai < m ? m : r.sampai, mulaiAbsen: m };
+  if (m && m > r.sampai) {
+    // Mulai absen jatuh di semester berikutnya (mis. Januari saat Semester masih 1): pakai sisa rentang semester 2.
+    var r2 = rentangSemester_(set['Tahun Ajaran'], '2');
+    return { dari: m, sampai: m <= r2.sampai ? r2.sampai : m, mulaiAbsen: m };
+  }
+  if (m && m > r.dari) r = { dari: m, sampai: r.sampai, mulaiAbsen: m };
   return r;
 }
 
