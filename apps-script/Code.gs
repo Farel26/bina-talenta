@@ -40,7 +40,7 @@ var SKEMA = {
     'Link Lokasi', 'Template WA Berangkat', 'Template WA Pulang'],
   Anggota: ['ID', 'ID Ekskul', 'ID Siswa', 'Nama', 'Kelas', 'Tahun Ajaran', 'Status', 'Ditambah Oleh', 'Ditambah'],
   Sesi: ['ID', 'ID Ekskul', 'Tanggal', 'Jam Mulai', 'Jam Selesai', 'Jenis', 'Status Sesi', 'Tipe Lokasi', 'Venue',
-    'Topik', 'Pelatih Hadir', 'Foto', 'Absen', 'Dibuat Oleh', 'Dibuat', 'Diubah', 'Nama Pelatih Hadir'],
+    'Topik', 'Pelatih Hadir', 'Foto', 'Absen', 'Dibuat Oleh', 'Dibuat', 'Diubah', 'Nama Pelatih Hadir', 'Lomba'],
   Nilai: ['ID', 'ID Ekskul', 'ID Anggota', 'Tahun Ajaran', 'Semester', 'Kehadiran', 'Predikat', 'Deskripsi',
     'Diubah Oleh', 'Diubah'],
   Nominasi: ['ID', 'ID Lomba', 'Nama Lomba', 'Mulai', 'Selesai', 'ID Ekskul', 'Tipe Delegasi', 'Nama Tim',
@@ -671,7 +671,7 @@ function sesiObj_(r) {
   try { absen = r['Absen'] ? JSON.parse(r['Absen']) : {}; } catch (e) { absen = {}; }
   return {
     id: r['ID'], ekskulId: r['ID Ekskul'], tanggal: tanggalIso_(r['Tanggal']), mulai: r['Jam Mulai'], selesai: r['Jam Selesai'],
-    jenis: r['Jenis'], status: r['Status Sesi'] || 'Normal', tipeLokasi: r['Tipe Lokasi'], venue: r['Venue'], topik: r['Topik'],
+    jenis: r['Jenis'], lomba: r['Lomba'] || '', status: r['Status Sesi'] || 'Normal', tipeLokasi: r['Tipe Lokasi'], venue: r['Venue'], topik: r['Topik'],
     pelatihHadir: ya_(r['Pelatih Hadir']), pelatihNama: String(r['Nama Pelatih Hadir'] || '').split(/\s*;\s*/).filter(String), foto: daftar_(r['Foto']), absen: absen, dibuatOleh: r['Dibuat Oleh'], diubah: r['Diubah']
   };
 }
@@ -935,6 +935,7 @@ function aksiSesiSimpan_(user, d) {
       'Jenis': d.jenis || 'Latihan Rutin', 'Status Sesi': d.status || 'Normal', 'Tipe Lokasi': d.tipeLokasi || 'Sekolah',
       'Venue': d.venue || '', 'Topik': d.topik || '',
       'Pelatih Hadir': (d.pelatihNama && d.pelatihNama.length) || (!d.pelatihNama && d.pelatihHadir) ? 'Ya' : 'Tidak',
+      'Lomba': d.lomba || '',
       'Nama Pelatih Hadir': (d.pelatihNama || []).map(function (x) { return String(x).trim(); }).filter(String).join('; '),
       'Foto': urlFoto.join(', '), 'Absen': JSON.stringify(d.absen || {}),
       'Dibuat Oleh': lama ? lama['Dibuat Oleh'] : user.email, 'Dibuat': lama ? lama['Dibuat'] : sekarang_(), 'Diubah': sekarang_()

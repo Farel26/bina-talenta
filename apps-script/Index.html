@@ -528,15 +528,27 @@ function rentangAktif(){
 }
 function sesiDalam(r){ return ((S.det&&S.det.sesi)||[]).filter(function(s){ return s.status!=='Diliburkan' && s.tanggal>=r.dari && s.tanggal<=r.sampai; }); }
 function anggotaKelas(kelas){ return ((S.det&&S.det.anggota)||[]).filter(function(a){ return !kelas || a.kelas.indexOf(kelas+' ')===0; }); }
-function daftarPelatih(e){
+function daftarPelatih(e){ return daftarNama(e&&e.pelatih); }
+function jenisLomba(j){ return j==='Pendampingan Lomba'||j==='Lomba'; }
+function jenisTambahan(j){ return j==='Latihan Tambahan'||jenisLomba(j); }
+/** Daftar centang pendamping: pelatih; untuk pendampingan lomba ditambah pembina (guru pendamping). */
+function daftarPendamping(e, jenis){
+  var l=daftarPelatih(e).slice();
+  if(jenisLomba(jenis)) daftarNama(e&&e.pembina).forEach(function(n){ if(l.indexOf(n)<0) l.push(n); });
+  return l;
+}
+var JENIS_SESI=['Latihan Rutin','Latihan Tambahan','Try Out','Pendampingan Lomba'];
+function kelompokJenis(j){ return jenisLomba(j)?'Pendampingan Lomba':(JENIS_SESI.indexOf(j)>=0?j:'Latihan Rutin'); }
+function daftarNama(teks){
   var out=[];
-  String((e&&e.pelatih)||'').split(/\s*(?:&|;|\/|\bdan\b)\s*/).forEach(function(bag){
+  String(teks||'').split(/\s*(?:&|;|\/|\bdan\b)\s*/).forEach(function(bag){
     bag.split(',').forEach(function(x){ x=x.trim(); if(!x) return;
       if(out.length && /\./.test(x) && x.length<=12 && x.split(/\s+/).length<=2 && bag.indexOf(out[out.length-1].split(',')[0])>=0) out[out.length-1]+=', '+x;
       else out.push(x); });
   });
   return out;
 }
+function urutPendamping(l, urut){ return l.slice().sort(function(x,y){ var a=urut.indexOf(x), b=urut.indexOf(y); return (a<0?999:a)-(b<0?999:b); }); }
 function namaPelatihSesi(s){ return (s.pelatihNama&&s.pelatihNama.length)? s.pelatihNama.join(', ') : (s.pelatihHadir?'Hadir':''); }
 function mulaiAbsen(){ return (S.boot&&S.boot.mulaiAbsen)||''; }
 function batasEws(){ return +(S.boot.pengaturan['Batas EWS Kehadiran (%)'])||75; }
@@ -647,17 +659,21 @@ function viewAbsen(){
   h+='<div class="fgrid">'+
     '<div class="field"><label for="dTgl">Tanggal</label><input id="dTgl" type="date" value="'+esc(d.tanggal)+'"'+(mA?' min="'+esc(mA)+'"':'')+' data-input="dset" data-arg="tanggal"></div>'+
     '<div class="field"><label>Jam</label><div class="row" style="flex-wrap:nowrap"><input id="dMulai" type="time" value="'+esc(d.mulai)+'" data-input="dset" data-arg="mulai" aria-label="Jam mulai"><span>–</span><input id="dSelesai" type="time" value="'+esc(d.selesai)+'" data-input="dset" data-arg="selesai" aria-label="Jam selesai"></div></div>'+
-    '<div class="field"><label for="dJenis">Jenis pertemuan</label><select class="in" id="dJenis" data-change="dset" data-arg="jenis">'+['Latihan Rutin','Latihan Tambahan','Try Out','Lomba'].map(function(x){ return '<option'+(d.jenis===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>'+
+    '<div class="field"><label for="dJenis">Jenis pertemuan</label><select class="in" id="dJenis" data-change="dset" data-arg="jenis">'+JENIS_SESI.concat(JENIS_SESI.indexOf(d.jenis)<0&&d.jenis?[d.jenis]:[]).map(function(x){ return '<option'+(d.jenis===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>'+
+    (jenisLomba(d.jenis)? (function(){ var nm={}; ((S.lomba&&S.lomba.lomba)||[]).forEach(function(l){ if(l.ekskul.indexOf(S.ekskulId)>=0) nm[l.nama]=1; });
+      return '<div class="field full"><label for="dLomba">Nama lomba yang didampingi</label><input id="dLomba" type="text" list="dlLomba" value="'+esc(d.lomba||'')+'" placeholder="Pilih dari radar lomba atau ketik nama lomba" data-input="dset" data-arg="lomba"><datalist id="dlLomba">'+Object.keys(nm).map(function(n){ return '<option value="'+esc(n)+'">'; }).join('')+'</datalist></div>'; })() : '')+
     '<div class="field"><label>Status sesi</label><div class="seg">'+['Normal','Pindah Lokasi','Diliburkan'].map(function(x){ return '<button type="button" class="'+(d.status===x?'on':'')+'" data-act="dpilih" data-arg="status|'+x+'">'+x+'</button>'; }).join('')+'</div></div>'+
     '<div class="field"><label>Lokasi</label><div class="seg">'+['Sekolah','Luar Sekolah'].map(function(x){ return '<button type="button" class="'+(d.tipeLokasi===x?'on':'')+'" data-act="dpilih" data-arg="tipeLokasi|'+x+'">'+x+'</button>'; }).join('')+'</div></div>'+
     '<div class="field"><label for="dVenue">Nama venue</label><input id="dVenue" type="text" value="'+esc(d.venue)+'" placeholder="mis. Lapangan sekolah / GOR Ciracas" data-input="dset" data-arg="venue"></div>'+
     '<div class="field full"><label for="dTopik">Topik / materi jurnal</label><textarea id="dTopik" placeholder="mis. Footwork & smash, drilling 3 set" data-input="dset" data-arg="topik">'+esc(d.topik)+'</textarea></div>'+
-    (function(){ var pl=daftarPelatih(e);
-      if(!pl.length) return '<label class="toggle full"><input type="checkbox" '+(d.pelatihHadir?'checked':'')+' data-change="dcek" data-arg="pelatihHadir"> Pelatih hadir pada sesi ini (dasar honor/LPJ)</label>';
+    (function(){ var pl=daftarPendamping(e, d.jenis), tam=jenisTambahan(d.jenis), lomba=jenisLomba(d.jenis);
+      if(!pl.length && !tam) return '<label class="toggle full"><input type="checkbox" '+(d.pelatihHadir?'checked':'')+' data-change="dcek" data-arg="pelatihHadir"> Pelatih hadir pada sesi ini (dasar honor/LPJ)</label>';
       var dip=d.pelatihNama||[];
-      return '<div class="field full"><label>Pelatih yang hadir <span class="muted small">(centang yang datang · dasar honor/LPJ)</span></label>'+
+      var lain=dip.filter(function(n){ return pl.indexOf(n)<0; });
+      return '<div class="field full"><label>'+(lomba?'Pendamping lomba yang hadir':'Pelatih yang hadir')+' <span class="muted small">(centang yang datang · dasar honor/LPJ)</span></label>'+
         pl.map(function(n,i){ return '<label class="toggle"><input type="checkbox" '+(dip.indexOf(n)>=0?'checked':'')+' data-change="dpelatih" data-arg="'+i+'"> '+esc(n)+'</label>'; }).join('')+
-        (dip.length?'':'<div class="small flag" style="margin-top:4px">Belum ada pelatih yang dicentang: sesi tercatat "pelatih tidak hadir".</div>')+'</div>';
+        (tam?'<div class="field" style="margin-top:6px"><label for="dLain" class="small">'+(lomba?'Pendamping lain':'Pelatih lain / pengganti')+' <span class="muted">(pisahkan dengan koma)</span></label><input id="dLain" type="text" value="'+esc(lain.join(', '))+'" placeholder="mis. Coach tamu" data-change="dlain"></div>':'')+
+        (dip.length?'':'<div class="small flag" style="margin-top:4px">Belum ada yang dicentang: sesi tercatat "'+(lomba?'tanpa pendamping':'pelatih tidak hadir')+'".</div>')+'</div>';
     })()+
   '</div>';
   if(d.status==='Diliburkan'){
@@ -665,6 +681,7 @@ function viewAbsen(){
   } else {
     var q=(S.absenQ||'').toLowerCase(), kls=S.absenKelas;
     var list=S.det.anggota.filter(function(a){ return (!kls || a.kelas.indexOf(kls+' ')===0) && (!q || a.nama.toLowerCase().indexOf(q)>=0); });
+    if(jenisTambahan(d.jenis)) h+='<div class="infobox" style="margin-top:16px">'+(jenisLomba(d.jenis)?'Pendampingan lomba':'Latihan tambahan')+': cukup tandai siswa yang ikut'+(jenisLomba(d.jenis)?' (Hadir atau Dispensasi)':'')+'. Siswa yang tidak ditandai <b>tidak</b> dihitung tidak hadir.</div>';
     h+='<div class="section" style="margin-top:22px"><h2 style="font-size:17px">Daftar hadir <span class="muted small">('+S.det.anggota.length+' siswa)</span></h2><button class="btn sm" data-act="kelolaAnggota">'+ic('users')+'Kelola anggota</button></div>';
     if(!S.det.anggota.length) h+='<div class="empty"><b>Belum ada anggota</b>Tambahkan dari master siswa Bina Prestasi atau impor roster CSV/Excel.<div style="margin-top:12px"><button class="btn primary" data-act="kelolaAnggota">'+ic('plus')+'Tambah anggota</button></div></div>';
     else {
@@ -690,7 +707,7 @@ function viewAbsen(){
   var q2=antrean().filter(function(x){ return x.ekskulId===S.ekskulId; });
   if(q2.length) h+='<div class="warnbox" style="margin-bottom:12px">'+q2.length+' sesi menunggu sinyal untuk dikirim. <button class="linkbtn" data-act="kirimAntrean">Kirim sekarang</button></div>';
   h+=sesi.length? sesi.map(function(s){ var p=persenSesi(s);
-    return '<div class="mini-lomba"><div class="datebox"><b>'+dt(s.tanggal).getDate()+'</b><small>'+BULAN[dt(s.tanggal).getMonth()]+'</small></div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">'+esc(s.jenis)+(s.status!=='Normal'?' · <span class="badge '+(s.status==='Diliburkan'?'b-bad':'b-warn')+'">'+esc(s.status)+'</span>':'')+'</div><div class="small muted">'+esc(s.topik||'Tanpa topik')+'</div><div class="small">'+(p==null?'':'Hadir '+p+'% · ')+(s.pelatihHadir?'Pelatih: '+esc(namaPelatihSesi(s)==='Hadir'?'hadir':namaPelatihSesi(s)):'<span class="flag">Pelatih tidak hadir</span>')+(s.foto.length?' · '+s.foto.length+' foto':'')+'</div></div><button class="btn sm" data-act="editSesi" data-arg="'+s.id+'">Ubah</button></div>'; }).join('')
+    return '<div class="mini-lomba"><div class="datebox"><b>'+dt(s.tanggal).getDate()+'</b><small>'+BULAN[dt(s.tanggal).getMonth()]+'</small></div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">'+esc(s.jenis)+(s.status!=='Normal'?' · <span class="badge '+(s.status==='Diliburkan'?'b-bad':'b-warn')+'">'+esc(s.status)+'</span>':'')+'</div><div class="small muted">'+(s.lomba?'🏆 '+esc(s.lomba)+(s.topik?' · ':''):'')+esc(s.topik||(s.lomba?'':'Tanpa topik'))+'</div><div class="small">'+(p==null?'':'Hadir '+p+'% · ')+(s.pelatihHadir?'Pelatih: '+esc(namaPelatihSesi(s)==='Hadir'?'hadir':namaPelatihSesi(s)):'<span class="flag">Pelatih tidak hadir</span>')+(s.foto.length?' · '+s.foto.length+' foto':'')+'</div></div><button class="btn sm" data-act="editSesi" data-arg="'+s.id+'">Ubah</button></div>'; }).join('')
     : '<div class="empty">Belum ada sesi tercatat.</div>';
   h+='</div></div>';
   return h;
@@ -732,7 +749,7 @@ function simpanSesi(){
   var d=ambilDraft();
   if(!d.tanggal) return toast('Isi tanggal sesi.','err');
   if(mulaiAbsen() && d.tanggal<mulaiAbsen()) return toast('Absen baru dimulai '+tglPanjang(mulaiAbsen())+'. Pilih tanggal mulai hari itu.','err');
-  var belum=d.status==='Diliburkan'?0:S.det.anggota.filter(function(a){ return !(d.absen[a.id]&&d.absen[a.id].s); }).length;
+  var belum=(d.status==='Diliburkan'||jenisTambahan(d.jenis))?0:S.det.anggota.filter(function(a){ return !(d.absen[a.id]&&d.absen[a.id].s); }).length;
   (belum? tanya(belum+' siswa belum diberi status. Tetap simpan?', {ya:'Tetap simpan'}) : Promise.resolve(true)).then(function(ok){ if(ok) kirimDraft(d); });
 }
 function kirimDraft(d){
@@ -901,6 +918,9 @@ function viewRekap(){
     kpiCard('users',['#ede9fe','#6d28d9'], semuaSesi.filter(function(s){ return s.pelatihHadir && s.status!=='Diliburkan'; }).length+'/'+sesi.length, 'Kehadiran Pelatih', 'dasar honor & LPJ')
   ];
   var h=heroHtml('Rekap Kehadiran '+e.nama, 'Persentase dihitung (Hadir + Dispensasi) ÷ sesi tercatat. Sesi diliburkan tidak dihitung.', kpis);
+  var rp=rekapPendamping(e, semuaSesi);
+  if(rp.length) h+='<div class="card" style="margin-bottom:16px"><div class="head"><h2>Kehadiran pelatih &amp; pendamping</h2><span class="muted small">jumlah sesi pada periode ini · dasar honor/LPJ</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr>'+HEAD_PENDAMPING.map(function(x,i){ return '<th'+(i?' style="text-align:center"':'')+'>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+
+    rp.map(function(r){ return '<tr>'+r.map(function(v,i){ return '<td'+(i?' style="text-align:center'+(i===5?';font-weight:700':'')+'"':'')+'>'+esc(String(v))+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div></div>';
   h+='<div class="grid g84"><div class="card"><div class="head"><h2>Kehadiran per pertemuan</h2></div>'+grafikBatang(sesi, ids)+'</div>';
   h+='<div class="card"><div class="head"><h2>Export laporan</h2></div><div style="display:flex;flex-direction:column;gap:10px">'+
     '<button class="btn" data-act="exportAbsen">'+ic('dl')+'Rekap absensi (.xlsx)</button>'+
@@ -949,13 +969,24 @@ function exportAbsen(){
 }
 function dataPelatih(){
   var e=ekskul(), r=rentangAktif(), list=((S.det&&S.det.sesi)||[]).filter(function(s){ return s.tanggal>=r.dari && s.tanggal<=r.sampai; });
-  return {e:e, r:r, rows:list.map(function(s,i){ return [i+1, tglPendek(s.tanggal), s.mulai+'–'+s.selesai, s.jenis, s.status, s.venue||s.tipeLokasi, s.topik, s.pelatihHadir?(namaPelatihSesi(s)||'Hadir'):'Tidak hadir', persenSesi(s)==null?'':persenSesi(s)+'%', s.foto.join(' ')]; }), hadir:list.filter(function(s){ return s.pelatihHadir && s.status!=='Diliburkan'; }).length,
-    perNama:daftarPelatih(e).map(function(n){ return [n, list.filter(function(s){ return s.status!=='Diliburkan' && (s.pelatihNama||[]).indexOf(n)>=0; }).length]; })};
+  return {e:e, r:r, rows:list.map(function(s,i){ return [i+1, tglPendek(s.tanggal), s.mulai+'–'+s.selesai, s.jenis, s.status, s.venue||s.tipeLokasi, (s.lomba?s.lomba+(s.topik?' — ':''):'')+(s.topik||''), s.pelatihHadir?(namaPelatihSesi(s)||'Hadir'):'Tidak hadir', persenSesi(s)==null?'':persenSesi(s)+'%', s.foto.join(' ')]; }), hadir:list.filter(function(s){ return s.pelatihHadir && s.status!=='Diliburkan'; }).length,
+    perNama:daftarPelatih(e).map(function(n){ return [n, list.filter(function(s){ return s.status!=='Diliburkan' && (s.pelatihNama||[]).indexOf(n)>=0; }).length]; }),
+    perJenis:rekapPendamping(e, list)};
 }
+/** Rekap kehadiran pelatih/pendamping: [nama, rutin, tambahan, try out, pendampingan lomba, total]. */
+function rekapPendamping(e, list){
+  var nama=daftarPelatih(e).slice(), peta={};
+  list.forEach(function(s){ if(s.status==='Diliburkan') return;
+    var orang=(s.pelatihNama&&s.pelatihNama.length)? s.pelatihNama : (s.pelatihHadir&&nama.length===1? nama : []);
+    if(!orang.length && s.pelatihHadir) orang=['(pelatih hadir, nama tidak dicatat)'];
+    orang.forEach(function(n){ if(nama.indexOf(n)<0) nama.push(n); var k=kelompokJenis(s.jenis); peta[n]=peta[n]||{}; peta[n][k]=(peta[n][k]||0)+1; }); });
+  return nama.map(function(n){ var x=peta[n]||{}, r=JENIS_SESI.map(function(j){ return x[j]||0; }); return [n].concat(r).concat([r.reduce(function(a,b){ return a+b; },0)]); });
+}
+var HEAD_PENDAMPING=['Nama','Latihan Rutin','Latihan Tambahan','Try Out','Pendampingan Lomba','Total'];
 function ringkasPelatih(d){ return d.perNama.length>1 ? d.perNama.map(function(x){ return x[0]+': '+x[1]+' sesi'; }).join(' • ') : ''; }
 function exportPelatih(){
   var d=dataPelatih(); if(!d.e.pelatih) return toast('Nama pelatih kosong: export LPJ diblokir.','err');
-  var aoa=[['REKAP KEHADIRAN PELATIH EKSTRAKURIKULER (DASAR HONOR / LPJ)'],['Ekskul: '+d.e.nama],['Pelatih: '+d.e.pelatih],['Total sesi pelatih hadir: '+d.hadir]].concat(ringkasPelatih(d)?[['Per pelatih: '+ringkasPelatih(d)]]:[]).concat([[],['No','Tanggal','Jam','Jenis','Status','Lokasi','Topik/Materi','Pelatih','% Siswa Hadir','Foto']]).concat(d.rows);
+  var aoa=[['REKAP KEHADIRAN PELATIH EKSTRAKURIKULER (DASAR HONOR / LPJ)'],['Ekskul: '+d.e.nama],['Pelatih: '+d.e.pelatih],['Total sesi pelatih hadir: '+d.hadir]].concat(ringkasPelatih(d)?[['Per pelatih: '+ringkasPelatih(d)]]:[]).concat([[],['No','Tanggal','Jam','Jenis','Status','Lokasi','Topik/Materi','Pelatih','% Siswa Hadir','Foto']]).concat(d.rows).concat([[],['REKAP PER PELATIH / PENDAMPING (jumlah sesi)'],HEAD_PENDAMPING]).concat(d.perJenis);
   unduhXlsx('Rekap Pelatih '+d.e.nama+' '+hariIni(), [{name:'Rekap Pelatih', rows:aoa, cols:[5,14,12,16,12,22,40,12,12,40]}]);
 }
 function cetak(html){
@@ -975,7 +1006,7 @@ function cetakAbsen(){
 }
 function cetakPelatih(){
   var d=dataPelatih(); if(!d.e.pelatih) return toast('Nama pelatih kosong: cetak LPJ diblokir.','err');
-  cetak(kopCetak('REKAP KEHADIRAN PELATIH (HONOR / LPJ)', ['Ekskul: '+d.e.nama+' • Pelatih: '+d.e.pelatih, 'Total sesi pelatih hadir: '+d.hadir].concat(ringkasPelatih(d)?['Per pelatih: '+ringkasPelatih(d)]:[])) + tabelCetak(['No','Tanggal','Jam','Jenis','Status','Lokasi','Topik','Pelatih','% Hadir'], d.rows.map(function(r){ return r.slice(0,9); })) + ttdCetak(['Koordinator Ekstrakurikuler',''], ['Pelatih', d.e.pelatih]));
+  cetak(kopCetak('REKAP KEHADIRAN PELATIH (HONOR / LPJ)', ['Ekskul: '+d.e.nama+' • Pelatih: '+d.e.pelatih, 'Total sesi pelatih hadir: '+d.hadir].concat(ringkasPelatih(d)?['Per pelatih: '+ringkasPelatih(d)]:[])) + tabelCetak(HEAD_PENDAMPING, d.perJenis) + tabelCetak(['No','Tanggal','Jam','Jenis','Status','Lokasi','Topik','Pelatih','% Hadir'], d.rows.map(function(r){ return r.slice(0,9); })) + ttdCetak(['Koordinator Ekstrakurikuler',''], ['Pelatih', d.e.pelatih]));
 }
 
 /* ---------- LOMBA ---------- */
@@ -1270,7 +1301,7 @@ var ACT = {
   simpanSesi:simpanSesi,
   draftReset:function(){ tanya('Buang perubahan dan mulai sesi baru?', {ya:'Buang', bahaya:true}).then(function(ok){ if(!ok) return; LS.del(draftKey()); S.draft=draftBaru(); render(); }); },
   editSesi:function(id){ var s=S.det.sesi.filter(function(x){ return x.id===id; })[0]; if(!s) return;
-    var muat=function(){ S.draft={id:s.id, ekskulId:S.ekskulId, tanggal:s.tanggal, mulai:s.mulai, selesai:s.selesai, jenis:s.jenis, status:s.status, tipeLokasi:s.tipeLokasi, venue:s.venue, topik:s.topik, pelatihHadir:s.pelatihHadir, pelatihNama:((s.pelatihNama&&s.pelatihNama.length)?s.pelatihNama.slice():(s.pelatihHadir&&daftarPelatih(ekskul()).length===1?daftarPelatih(ekskul()):[])), absen:JSON.parse(JSON.stringify(s.absen)), fotoBaru:[], fotoLama:s.foto.slice(), edit:true, ubah:0};
+    var muat=function(){ S.draft={id:s.id, ekskulId:S.ekskulId, tanggal:s.tanggal, mulai:s.mulai, selesai:s.selesai, jenis:s.jenis, status:s.status, tipeLokasi:s.tipeLokasi, venue:s.venue, topik:s.topik, lomba:s.lomba||'', pelatihHadir:s.pelatihHadir, pelatihNama:((s.pelatihNama&&s.pelatihNama.length)?s.pelatihNama.slice():(s.pelatihHadir&&daftarPelatih(ekskul()).length===1?daftarPelatih(ekskul()):[])), absen:JSON.parse(JSON.stringify(s.absen)), fotoBaru:[], fotoLama:s.foto.slice(), edit:true, ubah:0};
       LS.set(draftKey(), S.draft); render(); window.scrollTo(0, 0); };
     if(S.draft && S.draft.ubah && !S.draft.edit && Object.keys(S.draft.absen).length) tanya('Draf sesi baru yang belum disimpan akan diganti. Lanjut?', {ya:'Ganti draf', bahaya:true}).then(function(ok){ if(ok) muat(); });
     else muat(); },
@@ -1353,9 +1384,13 @@ var CHG = {
   pilihKelas:function(v){ S.f.kelas=v; render(); },
   dset:function(v, a){ ambilDraft()[a]=v; simpanDraft(); if(a==='tanggal'||a==='jenis') render(); },
   dcek:function(v, a, el){ ambilDraft()[a]=el.checked; simpanDraft(); },
-  dpelatih:function(v, a, el){ var d=ambilDraft(), n=daftarPelatih(ekskul())[+a]; if(!n) return;
+  dpelatih:function(v, a, el){ var d=ambilDraft(), urut=daftarPendamping(ekskul(), d.jenis), n=urut[+a]; if(!n) return;
     var l=(d.pelatihNama||[]).filter(function(x){ return x!==n; }); if(el.checked) l.push(n);
-    var urut=daftarPelatih(ekskul()); d.pelatihNama=l.sort(function(x,y){ return urut.indexOf(x)-urut.indexOf(y); }); d.pelatihHadir=l.length>0; simpanDraft(); render(); },
+    d.pelatihNama=urutPendamping(l, urut); d.pelatihHadir=l.length>0; simpanDraft(); render(); },
+  dlain:function(v){ var d=ambilDraft(), urut=daftarPendamping(ekskul(), d.jenis);
+    var tetap=(d.pelatihNama||[]).filter(function(x){ return urut.indexOf(x)>=0; });
+    var baru=String(v||'').split(/\s*[,;]\s*/).map(function(x){ return x.trim(); }).filter(function(x){ return x && tetap.indexOf(x)<0; });
+    d.pelatihNama=urutPendamping(tetap.concat(baru), urut); d.pelatihHadir=d.pelatihNama.length>0; simpanDraft(); },
   pilihSiswa:function(v, a, el){ if(el.checked) S.pilihSiswa[a]=1; else delete S.pilihSiswa[a]; $('#mJml').textContent=Object.keys(S.pilihSiswa).length+' dipilih'; },
   lombaLewat:function(v, a, el){ S.lombaLewat=el.checked; render(); },
   nPilih:function(v, a, el){ if(el.checked) S.nom.pilih[a]={ingame:'', catatan:''}; else delete S.nom.pilih[a]; renderModalNominasi(); cekBentrok(); },
