@@ -552,8 +552,10 @@ function urutPendamping(l, urut){ return l.slice().sort(function(x,y){ var a=uru
 function namaPelatihSesi(s){ return (s.pelatihNama&&s.pelatihNama.length)? s.pelatihNama.join(', ') : (s.pelatihHadir?'Hadir':''); }
 function mulaiAbsen(){ return (S.boot&&S.boot.mulaiAbsen)||''; }
 function batasEws(){ return +(S.boot.pengaturan['Batas EWS Kehadiran (%)'])||75; }
+/** Persentase & EWS siswa hanya dari latihan reguler (Latihan Rutin). Tambahan, Try Out, Lomba tidak dihitung. */
+function sesiReguler(s){ return !s.jenis || s.jenis==='Latihan Rutin'; }
 function hitungRekap(anggota, sesi){
-  var batas=batasEws();
+  var batas=batasEws(); sesi=sesi.filter(sesiReguler);
   return anggota.map(function(a){
     var c={H:0,S:0,I:0,A:0,D:0}, tot=0, run=0, maks=0;
     sesi.forEach(function(s){ var x=s.absen[a.id]; if(!x||!x.s) return; c[x.s]=(c[x.s]||0)+1; tot++; if(x.s==='A'){ run++; if(run>maks) maks=run; } else run=0; });
@@ -681,7 +683,7 @@ function viewAbsen(){
   } else {
     var q=(S.absenQ||'').toLowerCase(), kls=S.absenKelas;
     var list=S.det.anggota.filter(function(a){ return (!kls || a.kelas.indexOf(kls+' ')===0) && (!q || a.nama.toLowerCase().indexOf(q)>=0); });
-    if(jenisTambahan(d.jenis)) h+='<div class="infobox" style="margin-top:16px">'+(jenisLomba(d.jenis)?'Pendampingan lomba':'Latihan tambahan')+': cukup tandai siswa yang ikut'+(jenisLomba(d.jenis)?' (Hadir atau Dispensasi)':'')+'. Siswa yang tidak ditandai <b>tidak</b> dihitung tidak hadir.</div>';
+    if(d.jenis && d.jenis!=='Latihan Rutin') h+='<div class="infobox" style="margin-top:16px">'+(jenisLomba(d.jenis)?'Pendampingan lomba':d.jenis)+': cukup tandai siswa yang ikut'+(jenisLomba(d.jenis)?' (Hadir atau Dispensasi)':'')+'. Sesi ini <b>tidak</b> masuk persentase kehadiran siswa (yang dihitung hanya Latihan Rutin).</div>';
     h+='<div class="section" style="margin-top:22px"><h2 style="font-size:17px">Daftar hadir <span class="muted small">('+S.det.anggota.length+' siswa)</span></h2><button class="btn sm" data-act="kelolaAnggota">'+ic('users')+'Kelola anggota</button></div>';
     if(!S.det.anggota.length) h+='<div class="empty"><b>Belum ada anggota</b>Tambahkan dari master siswa Bina Prestasi atau impor roster CSV/Excel.<div style="margin-top:12px"><button class="btn primary" data-act="kelolaAnggota">'+ic('plus')+'Tambah anggota</button></div></div>';
     else {
@@ -749,7 +751,7 @@ function simpanSesi(){
   var d=ambilDraft();
   if(!d.tanggal) return toast('Isi tanggal sesi.','err');
   if(mulaiAbsen() && d.tanggal<mulaiAbsen()) return toast('Absen baru dimulai '+tglPanjang(mulaiAbsen())+'. Pilih tanggal mulai hari itu.','err');
-  var belum=(d.status==='Diliburkan'||jenisTambahan(d.jenis))?0:S.det.anggota.filter(function(a){ return !(d.absen[a.id]&&d.absen[a.id].s); }).length;
+  var belum=(d.status==='Diliburkan'||(d.jenis&&d.jenis!=='Latihan Rutin'))?0:S.det.anggota.filter(function(a){ return !(d.absen[a.id]&&d.absen[a.id].s); }).length;
   (belum? tanya(belum+' siswa belum diberi status. Tetap simpan?', {ya:'Tetap simpan'}) : Promise.resolve(true)).then(function(ok){ if(ok) kirimDraft(d); });
 }
 function kirimDraft(d){
@@ -912,12 +914,12 @@ function viewRekap(){
   var avg=rata(rek.map(function(x){return x.pct;})), ews=rek.filter(function(x){ return x.ews; });
   var semuaSesi=((S.det&&S.det.sesi)||[]).filter(function(s){ return s.tanggal>=r.dari && s.tanggal<=r.sampai; });
   var kpis=[
-    kpiCard('chart',['#e0f2fe','#0369a1'], avg==null?'—':avg+'%', 'Rata-rata Kehadiran', 'per siswa, periode terpilih', sparkline(sesi.map(function(s){ return persenSesi(s, ids); }))),
+    kpiCard('chart',['#e0f2fe','#0369a1'], avg==null?'—':avg+'%', 'Rata-rata Kehadiran', 'per siswa, periode terpilih', sparkline(sesi.filter(sesiReguler).map(function(s){ return persenSesi(s, ids); }))),
     kpiCard('check',['#d1fae5','#047857'], sesi.length, 'Sesi Terlaksana', semuaSesi.length-sesi.length+' sesi diliburkan'),
     kpiCard('alert',['#fee2e2','#b91c1c'], ews.length, 'Siswa Berisiko (EWS)', '&lt; '+batasEws()+'% atau alpa beruntun'),
     kpiCard('users',['#ede9fe','#6d28d9'], semuaSesi.filter(function(s){ return s.pelatihHadir && s.status!=='Diliburkan'; }).length+'/'+sesi.length, 'Kehadiran Pelatih', 'dasar honor & LPJ')
   ];
-  var h=heroHtml('Rekap Kehadiran '+e.nama, 'Persentase dihitung (Hadir + Dispensasi) ÷ sesi tercatat. Sesi diliburkan tidak dihitung.', kpis);
+  var h=heroHtml('Rekap Kehadiran '+e.nama, 'Persentase siswa dihitung dari Latihan Rutin saja: (Hadir + Dispensasi) ÷ sesi tercatat. Latihan tambahan, try out, lomba, dan sesi diliburkan tidak dihitung.', kpis);
   var rp=rekapPendamping(e, semuaSesi);
   if(rp.length) h+='<div class="card" style="margin-bottom:16px"><div class="head"><h2>Kehadiran pelatih &amp; pendamping</h2><span class="muted small">jumlah sesi pada periode ini · dasar honor/LPJ</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr>'+HEAD_PENDAMPING.map(function(x,i){ return '<th'+(i?' style="text-align:center"':'')+'>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+
     rp.map(function(r){ return '<tr>'+r.map(function(v,i){ return '<td'+(i?' style="text-align:center'+(i===5?';font-weight:700':'')+'"':'')+'>'+esc(String(v))+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div></div>';

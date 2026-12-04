@@ -1217,6 +1217,7 @@ function aksiNilaiSimpan_(user, d) {
 function persenHadir_(anggotaId, sesiList) {
   var hadir = 0, total = 0;
   sesiList.forEach(function (s) {
+    if (s.jenis && s.jenis !== 'Latihan Rutin') return; // persentase siswa hanya dari latihan reguler
     var a = s.absen[anggotaId];
     if (!a || !a.s) return;
     total++;
