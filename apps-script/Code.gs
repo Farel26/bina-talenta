@@ -40,7 +40,7 @@ var SKEMA = {
     'Link Lokasi', 'Template WA Berangkat', 'Template WA Pulang'],
   Anggota: ['ID', 'ID Ekskul', 'ID Siswa', 'Nama', 'Kelas', 'Tahun Ajaran', 'Status', 'Ditambah Oleh', 'Ditambah'],
   Sesi: ['ID', 'ID Ekskul', 'Tanggal', 'Jam Mulai', 'Jam Selesai', 'Jenis', 'Status Sesi', 'Tipe Lokasi', 'Venue',
-    'Topik', 'Pelatih Hadir', 'Foto', 'Absen', 'Dibuat Oleh', 'Dibuat', 'Diubah', 'Nama Pelatih Hadir', 'Lomba'],
+    'Topik', 'Pelatih Hadir', 'Foto', 'Absen', 'Dibuat Oleh', 'Dibuat', 'Diubah', 'Nama Pelatih Hadir', 'Lomba', 'Absen Pelatih'],
   Nilai: ['ID', 'ID Ekskul', 'ID Anggota', 'Tahun Ajaran', 'Semester', 'Kehadiran', 'Predikat', 'Deskripsi',
     'Diubah Oleh', 'Diubah'],
   Nominasi: ['ID', 'ID Lomba', 'Nama Lomba', 'Mulai', 'Selesai', 'ID Ekskul', 'Tipe Delegasi', 'Nama Tim',
@@ -435,6 +435,8 @@ function rentangSemester_(ta, sem) {
   return String(sem) === '2' ? { dari: b + '-01-01', sampai: b + '-06-30' } : { dari: a + '-07-01', sampai: a + '-12-31' };
 }
 
+function jsonAman_(t) { try { return t ? JSON.parse(t) : {}; } catch (e) { return {}; } }
+
 /** Tanggal mulai absen (YYYY-MM-DD) dari Pengaturan; kosong = tidak dibatasi. */
 function mulaiAbsen_(set) {
   return tanggalIso_((set || pengaturan_())['Mulai Absen']) || '';
@@ -671,7 +673,7 @@ function sesiObj_(r) {
   try { absen = r['Absen'] ? JSON.parse(r['Absen']) : {}; } catch (e) { absen = {}; }
   return {
     id: r['ID'], ekskulId: r['ID Ekskul'], tanggal: tanggalIso_(r['Tanggal']), mulai: r['Jam Mulai'], selesai: r['Jam Selesai'],
-    jenis: r['Jenis'], lomba: r['Lomba'] || '', status: r['Status Sesi'] || 'Normal', tipeLokasi: r['Tipe Lokasi'], venue: r['Venue'], topik: r['Topik'],
+    jenis: r['Jenis'], lomba: r['Lomba'] || '', absenPelatih: jsonAman_(r['Absen Pelatih']), status: r['Status Sesi'] || 'Normal', tipeLokasi: r['Tipe Lokasi'], venue: r['Venue'], topik: r['Topik'],
     pelatihHadir: ya_(r['Pelatih Hadir']), pelatihNama: String(r['Nama Pelatih Hadir'] || '').split(/\s*;\s*/).filter(String), foto: daftar_(r['Foto']), absen: absen, dibuatOleh: r['Dibuat Oleh'], diubah: r['Diubah']
   };
 }
@@ -903,6 +905,7 @@ function aksiSesiSimpan_(user, d) {
   var tgl = tanggalIso_(d.tanggal);
   if (!tgl) throw new Error('Tanggal sesi wajib diisi.');
   if (!d.id) throw new Error('ID sesi kosong.');
+  if ((d.jenis === 'Pendampingan Lomba' || d.jenis === 'Lomba') && user.peran === 'coach') throw new Error('Pendampingan lomba diisi oleh Pembina.');
   var mulai = mulaiAbsen_();
   if (mulai && tgl < mulai) {
     var bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -936,6 +939,7 @@ function aksiSesiSimpan_(user, d) {
       'Venue': d.venue || '', 'Topik': d.topik || '',
       'Pelatih Hadir': (d.pelatihNama && d.pelatihNama.length) || (!d.pelatihNama && d.pelatihHadir) ? 'Ya' : 'Tidak',
       'Lomba': d.lomba || '',
+      'Absen Pelatih': d.absenPelatih && Object.keys(d.absenPelatih).length ? JSON.stringify(d.absenPelatih) : '',
       'Nama Pelatih Hadir': (d.pelatihNama || []).map(function (x) { return String(x).trim(); }).filter(String).join('; '),
       'Foto': urlFoto.join(', '), 'Absen': JSON.stringify(d.absen || {}),
       'Dibuat Oleh': lama ? lama['Dibuat Oleh'] : user.email, 'Dibuat': lama ? lama['Dibuat'] : sekarang_(), 'Diubah': sekarang_()
