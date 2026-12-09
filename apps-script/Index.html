@@ -37,6 +37,8 @@ a:hover{text-decoration:underline}
 .brand .sep{width:1px;height:30px;background:var(--line)}
 .brand b{display:block;color:var(--navy);font-weight:800;font-size:17px;line-height:1.1;white-space:nowrap}
 .brand small{display:block;color:var(--muted);font-size:12px;white-space:nowrap}
+@media (min-width:768px) and (max-width:1279px){.brand .sep,.brand .sep+div{display:none}}
+@media (min-width:768px) and (max-width:1023px){#userbtn .btn span{display:none}#userbtn .btn{padding:10px 12px}}
 .tabs{margin:0 auto;display:flex;gap:4px;background:#f1f5f9;border-radius:999px;padding:4px}
 .tabs button{border:0;background:transparent;padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .tabs button:hover{background:#e2e8f0}
@@ -1731,7 +1733,7 @@ start();
     app: 'binatalenta', versi: 1,
     warna: { utama: '#0B2A4A', aksen: '#FACC15' },
     teks: { tombol: 'Panduan' },
-    tombol: { tempat: function () { var t = document.getElementById('topbar'); return t && !t.hidden ? document.getElementById('userbtn') : null; }, cara: 'prepend', ikonSaja: true },
+    tombol: { tempat: function () { var t = document.getElementById('topbar'); return t && !t.hidden ? document.getElementById('userbtn') : null; }, cara: 'prepend', ikonSelalu: true },
     konteks: function () {
       var S = window.S;
       if (!S || !S.user || !S.boot) return document.getElementById('flogin') ? 'login' : null;
